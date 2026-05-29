@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, maximum-scale=1.5">
+<title>精靈 rogue · 怪獸冒險</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: linear-gradient(145deg, #1b3b2b 0%, #2a5a3a 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: 'Segoe UI', 'Press Start 2P', 'Courier New', monospace;
+  padding: 20px;
+}
+
+.game-container {
+  background: #f7e3c0;
+  background-image: radial-gradient(circle at 20% 30%, #ffe9c7, #d4a373);
+  border: 8px solid #5e3a1c;
+  border-radius: 48px;
+  box-shadow: 0 20px 30px rgba(0,0,0,0.6), inset 0 0 20px rgba(255,255,200,0.5);
+  max-width: 700px;
+  width: 100%;
+  padding: 20px 20px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+h1 {
+  font-size: 1.8rem;
+  letter-spacing: 2px;
+  color: #2d1e0f;
+  text-shadow: 2px 2px 0 #f3cd81;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+/* 怪獸區 */
+.monster-area {
+  background: radial-gradient(circle at center, #daf1d0, #7aa56f);
+  border: 6px ridge #5b3c1c;
+  border-radius: 70px;
+  padding: 20px;
+  margin: 10px 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sprite-box {
+  font-size: 5.5rem;
+  filter: drop-shadow(0 12px 8px #222);
+  margin: 5px 0;
+}
+
+/* HP條 */
+.hp-bar {
+  width: 180px;
+  height: 18px;
+  background: #4a2c2c;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f75c5c, #cc2f2f);
+}
+
+/* 按鈕 */
+.btn {
+  background: #f9e4b7;
+  border: 4px solid #5d3e1e;
+  padding: 10px 18px;
+  border-radius: 40px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #7b5c3a;
+}
+
+.btn:active {
+  transform: translateY(3px);
+}
+
+/* 訊息框 */
+.log-box {
+  background: #2d2416;
+  color: #f7f0c6;
+  border-radius: 25px;
+  padding: 12px;
+  margin-top: 15px;
+  width: 100%;
+  min-height: 70px;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game-container">
+  <h1>⚔️ 精靈 ROGUE</h1>
+
+  <!-- 敵人 -->
+  <div class="monster-area">
+    <div>👾 野生怪獸</div>
+    <div class="sprite-box" id="enemySprite"></div>
+    <div id="enemyName">炎龍</div>
+    <div class="hp-bar">
+      <div id="enemyHpFill" class="hp-fill" style="width:100%"></div>
+    </div>
+    <div id="enemyHpText">45/45</div>
+  </div>
+
+  <!-- 玩家 -->
+  <div class="monster-area">
+    <div>🐾 你的精靈</div>
+    <div class="sprite-box" id="playerSprite"></div>
+    <div id="playerName">草龜</div>
+    <div class="hp-bar">
+      <div id="playerHpFill" class="hp-fill" style="width:100%"></div>
+    </div>
+    <div id="playerHpText">50/50</div>
+  </div>
+
+  <!-- 按鈕 -->
+  <div class="action-panel">
+    <button id="attackBtn">攻擊</button>
+    <button id="specialBtn">特殊招式</button>
+    <button id="catchBtn">捕捉</button>
+    <button id="nextBattleBtn">下一場冒險</button>
+  </div>
+
+  <!-- log -->
+  <div class="log-box" id="logMessage">
+    野生怪獸出現了！選擇行動吧。
+  </div>
+</div>
+
+<script>
+const monsters = {
+  turtle: { name:"草龜", hp:50, maxHp:50, attack:12, special:20 },
+  fox: { name:"火狐", hp:42, maxHp:42, attack:14, special:22 },
+  bird: { name:"風雀", hp:38, maxHp:38, attack:11, special:25 }
+};
+
+const enemyPool = [
+  { name:"炎龍", hp:45, maxHp:45, attack:13, special:18 },
+  { name:"岩石巨像", hp:55, maxHp:55, attack:10, special:15 },
+  { name:"幽靈", hp:35, maxHp:35, attack:15, special:20 },
+  { name:"水妖", hp:40, maxHp:40, attack:12, special:19 }
+];
+
+let playerTeam = [];
+let currentMonsterIndex = 0;
+let currentEnemy = null;
+let battleActive = false;
+let gameOver = false;
+
+function cloneMonster(mon){
+  return {...mon};
+}
+
+function updateUI(){
+  const mon = playerTeam[currentMonsterIndex];
+  if(!mon) return;
+
+  document.getElementById("playerName").textContent = mon.name;
+  document.getElementById("playerHpText").textContent = mon.hp + "/" + mon.maxHp;
+
+  const enemy = currentEnemy;
+  if(enemy){
+    document.getElementById("enemyName").textContent = enemy.name;
+    document.getElementById("enemyHpText").textContent = enemy.hp + "/" + enemy.maxHp;
+  }
+}
+
+function spawnEnemy(){
+  currentEnemy = cloneMonster(enemyPool[Math.floor(Math.random()*enemyPool.length)]);
+  battleActive = true;
+  document.getElementById("logMessage").textContent = "野生 " + currentEnemy.name + " 出現！";
+  updateUI();
+}
+
+function playerAttack(){
+  if(!battleActive) return;
+
+  const mon = playerTeam[currentMonsterIndex];
+  let dmg = Math.floor(mon.attack * (0.8 + Math.random()*0.5));
+
+  currentEnemy.hp -= dmg;
+
+  document.getElementById("logMessage").textContent =
+    mon.name + " 造成 " + dmg + " 傷害";
+
+  if(currentEnemy.hp <= 0){
+    document.getElementById("logMessage").textContent = "勝利！";
+    battleActive = false;
+  }
+
+  updateUI();
+}
+
+function init(){
+  playerTeam = [
+    cloneMonster(monsters.turtle),
+    cloneMonster(monsters.fox),
+    cloneMonster(monsters.bird)
+  ];
+  spawnEnemy();
+}
+
+init();
+</script>
+
+</body>
+</html>
